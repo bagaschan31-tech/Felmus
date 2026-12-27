@@ -2,20 +2,16 @@ package com.felmusic.player
 
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import com.felmusic.player.core.di.AppContainer
 import com.felmusic.player.core.model.AppThemeMode
 import com.felmusic.player.designsystem.theme.FelMusicTheme
 import com.felmusic.player.domain.model.DataOrigin
+import com.felmusic.player.domain.model.Track
 import com.felmusic.player.presentation.FelMusicRoot
 import com.felmusic.player.presentation.feature.splash.FelMusicSplashOverlay
 import org.junit.Assert.assertEquals
@@ -27,7 +23,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+// SDK 35: Robolectric's SDK 36 sandbox needs Java 21; build machine has JDK 17.
+@Config(sdk = [35])
 class FelMusicRobolectricTest {
 
     @get:Rule
@@ -42,11 +39,30 @@ class FelMusicRobolectricTest {
     }
 
     @Test
-    fun `prototype catalog stays clearly marked as visual prototype`() {
+    fun `prototype catalog stays isolated from real library`() {
         val container = AppContainer()
         val albums = container.catalogRepository.getAllPrototypeAlbums()
         assertTrue(albums.isNotEmpty())
         assertTrue(albums.all { it.origin == DataOrigin.VISUAL_PROTOTYPE })
+        // Real library starts empty until the user picks a folder.
+        assertTrue(container.musicRepository.state.value.tracks.isEmpty())
+    }
+
+    @Test
+    fun `quality badge only claims measured values`() {
+        val flac = Track(
+            id = "content://test/1",
+            title = "Lagu",
+            artist = "Artis",
+            album = "Album",
+            durationMs = 1000L,
+            formatLabel = "FLAC",
+            sampleRateHz = 96000,
+            bitDepth = 24
+        )
+        assertEquals("FLAC · 24-bit · 96 kHz", flac.qualityLabel)
+        val unknown = flac.copy(sampleRateHz = null, bitDepth = null, bitrateKbps = null)
+        assertEquals("FLAC", unknown.qualityLabel)
     }
 
     @Test
@@ -67,7 +83,7 @@ class FelMusicRobolectricTest {
     }
 
     @Test
-    fun `home screen renders hero and all four sections`() {
+    fun `home shows empty state asking for a music folder`() {
         val container = AppContainer()
         composeRule.setContent {
             FelMusicTheme(darkTheme = false) {
@@ -75,26 +91,13 @@ class FelMusicRobolectricTest {
             }
         }
         composeRule.waitForIdle()
-
         composeRule.onNodeWithTag("home_screen_list").assertIsDisplayed()
-        composeRule.onNodeWithTag("hero_featured_card").assertIsDisplayed()
-        composeRule.onAllNodesWithText("Glass Resonance").onFirst().assertIsDisplayed()
-        composeRule.onNodeWithTag("home_screen_list")
-            .performScrollToNode(hasText("Recently Played"))
-        composeRule.onNodeWithText("Recently Played").assertIsDisplayed()
-        composeRule.onNodeWithTag("home_screen_list")
-            .performScrollToNode(hasText("Recently Added"))
-        composeRule.onNodeWithText("Recently Added").assertIsDisplayed()
-        composeRule.onNodeWithTag("home_screen_list")
-            .performScrollToNode(hasText("Your Albums"))
-        composeRule.onNodeWithText("Your Albums").assertIsDisplayed()
-        composeRule.onNodeWithTag("home_screen_list")
-            .performScrollToNode(hasText("Favorite Music"))
-        composeRule.onNodeWithText("Favorite Music").assertIsDisplayed()
+        composeRule.onNodeWithText("Pilih folder musikmu").assertIsDisplayed()
+        composeRule.onNodeWithText("Pilih Folder Musik").assertIsDisplayed()
     }
 
     @Test
-    fun `bottom navigation switches destinations and preserves home search state`() {
+    fun `bottom navigation switches destinations and theme toggle works`() {
         val container = AppContainer()
         composeRule.setContent {
             FelMusicTheme(darkTheme = false) {
@@ -103,23 +106,14 @@ class FelMusicRobolectricTest {
         }
         composeRule.waitForIdle()
 
-        // Expand search and enter query on Home
-        composeRule.onNodeWithTag("home_search_button").performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("home_search_input").performTextInput("Aurora")
-        composeRule.waitForIdle()
-
-        // Switch to Library
         composeRule.onNodeWithTag("nav_library").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("library_screen").assertIsDisplayed()
 
-        // Switch to Playlists
         composeRule.onNodeWithTag("nav_playlists").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("playlists_screen").assertIsDisplayed()
 
-        // Switch to Settings and toggle Dark theme
         composeRule.onNodeWithTag("nav_settings").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("settings_screen").assertIsDisplayed()
@@ -127,10 +121,8 @@ class FelMusicRobolectricTest {
         composeRule.waitForIdle()
         assertEquals(AppThemeMode.DARK, container.themeMode.value)
 
-        // Return to Home and verify search query was preserved
         composeRule.onNodeWithTag("nav_home").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("home_screen_list").assertIsDisplayed()
-        composeRule.onNodeWithText("Matching Preview Albums").assertIsDisplayed()
     }
 }

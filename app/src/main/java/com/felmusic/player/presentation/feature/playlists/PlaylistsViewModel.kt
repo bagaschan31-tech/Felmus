@@ -2,35 +2,79 @@ package com.felmusic.player.presentation.feature.playlists
 
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
-import kotlinx.coroutines.flow.MutableStateFlow
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.felmusic.player.data.repository.MusicLibraryState
+import com.felmusic.player.data.repository.MusicRepository
+import com.felmusic.player.domain.model.Track
+import com.felmusic.player.playback.PlaybackController
+import com.felmusic.player.playback.PlayerUiState
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-
-@Immutable
-data class PlannedPlaylistCard(
-    val title: String,
-    val description: String
-)
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 
 @Immutable
 data class PlaylistsUiState(
-    val plannedCollections: List<PlannedPlaylistCard> = listOf(
-        PlannedPlaylistCard(
-            title = "Lossless 24-bit Masters",
-            description = "Smart rule filtering tracks with >= 24-bit depth"
-        ),
-        PlannedPlaylistCard(
-            title = "Recently Added Mix",
-            description = "Auto-curated collection synced with Phase 2 local scanner"
-        ),
-        PlannedPlaylistCard(
-            title = "Custom Offline Playlists",
-            description = "Create, reorder, and export local M3U8 playlists"
-        )
-    )
+    val library: MusicLibraryState = MusicLibraryState(),
+    val player: PlayerUiState = PlayerUiState()
 )
 
-class PlaylistsViewModel : ViewModel() {
-    private val _uiState = MutableStateFlow(PlaylistsUiState())
-    val uiState: StateFlow<PlaylistsUiState> = _uiState.asStateFlow()
+class PlaylistsViewModel(
+    private val repository: MusicRepository,
+    private val playback: PlaybackController
+) : ViewModel() {
+
+    val uiState: StateFlow<PlaylistsUiState> = combine(
+        repository.state,
+        playback.state
+    ) { library, player ->
+        PlaylistsUiState(library = library, player = player)
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000L),
+        initialValue = PlaylistsUiState(
+            library = repository.state.value,
+            player = playback.state.value
+        )
+    )
+
+    fun createPlaylist(name: String) {
+        repository.createPlaylist(name)
+    }
+
+    fun deletePlaylist(playlistId: String) = repository.deletePlaylist(playlistId)
+
+    fun removeFromPlaylist(playlistId: String, trackId: String) =
+        repository.removeFromPlaylist(playlistId, trackId)
+
+    fun playTrack(track: Track, queue: List<Track>) = playback.playTrack(track, queue)
+
+    fun playAll(tracks: List<Track>, shuffle: Boolean = false) {
+        if (tracks.isEmpty()) return
+        if (shuffle && !playback.state.value.shuffleEnabled) playback.toggleShuffle()
+        playback.playQueue(tracks, 0)
+    }
+
+    fun toggleFavorite(trackId: String) = repository.toggleFavorite(trackId)
+
+    fun addToPlaylist(playlistId: String, trackId: String) =
+        repository.addToPlaylist(playlistId, trackId)
+
+    fun createPlaylistAndAdd(trackId: String) {
+        val playlist = repository.createPlaylist("Playlist ${repository.state.value.playlists.size + 1}")
+        repository.addToPlaylist(playlist.id, trackId)
+    }
+
+    companion object {
+        fun factory(
+            repository: MusicRepository,
+            playback: PlaybackController
+        ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                return PlaylistsViewModel(repository, playback) as T
+            }
+        }
+    }
 }

@@ -1,5 +1,6 @@
 package com.felmusic.player.presentation.feature.library
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,36 +14,53 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Album
-import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.felmusic.player.R
 import com.felmusic.player.core.ui.FelAdaptiveMetrics
-import com.felmusic.player.designsystem.components.GlassCard
-import com.felmusic.player.designsystem.components.SectionHeader
+import com.felmusic.player.designsystem.components.GlassButton
 import com.felmusic.player.designsystem.theme.FelColors
 import com.felmusic.player.designsystem.theme.FelMusicThemeTokens
+import com.felmusic.player.domain.model.Track
+import com.felmusic.player.presentation.common.EmptyLibraryCard
+import com.felmusic.player.presentation.common.TrackRow
 
 @Composable
 fun LibraryScreen(
     uiState: LibraryUiState,
     adaptiveMetrics: FelAdaptiveMetrics,
     bottomContentPadding: Dp,
+    onPickFolder: () -> Unit,
+    onSearchQueryChange: (String) -> Unit,
+    onSelectSort: (LibrarySort) -> Unit,
+    onSelectFormatFilter: (String?) -> Unit,
+    onRescan: () -> Unit,
+    onPlayTrack: (Track, List<Track>) -> Unit,
+    onPlayAll: (List<Track>, Boolean) -> Unit,
+    onToggleFavorite: (String) -> Unit,
+    onAddToPlaylist: (String, String) -> Unit,
+    onCreatePlaylistAndAdd: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val glass = FelMusicThemeTokens.glassColors
-    val horizontalPad = adaptiveMetrics.horizontalPadding
+    val library = uiState.library
+    val visible = uiState.visibleTracks
 
     LazyColumn(
         modifier = modifier
@@ -50,100 +68,170 @@ fun LibraryScreen(
             .windowInsetsPadding(WindowInsets.statusBars)
             .testTag("library_screen"),
         contentPadding = PaddingValues(
-            start = horizontalPad,
-            end = horizontalPad,
+            start = adaptiveMetrics.horizontalPadding,
+            end = adaptiveMetrics.horizontalPadding,
             top = 18.dp,
             bottom = bottomContentPadding
         ),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item(key = "library_header") {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = stringResource(R.string.library_title),
-                    style = MaterialTheme.typography.displaySmall,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Text(
-                    text = stringResource(R.string.library_subtitle),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = glass.subtleText
-                )
-            }
-        }
-
-        item(key = "library_phase2_card") {
-            GlassCard(
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(26.dp),
-                tintColor = FelColors.BabyBlue
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    verticalAlignment = Alignment.Top
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Album,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(28.dp)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Pustaka Musik",
+                        style = MaterialTheme.typography.displaySmall,
+                        color = MaterialTheme.colorScheme.onBackground
                     )
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = stringResource(R.string.library_phase2_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = stringResource(R.string.library_phase2_body),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = glass.subtleText
+                    Text(
+                        text = when {
+                            library.isScanning ->
+                                "Memindai… ${library.scanFoundCount} file ditemukan"
+                            library.folderName != null ->
+                                "${library.folderName} · ${library.tracks.size} lagu"
+                            else -> "Folder musik lokalmu"
+                        },
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = glass.subtleText
+                    )
+                }
+                if (library.hasFolder) {
+                    IconButton(onClick = onRescan, enabled = !library.isScanning) {
+                        Icon(
+                            imageVector = Icons.Rounded.Refresh,
+                            contentDescription = "Pindai ulang folder",
+                            tint = glass.subtleText
                         )
                     }
                 }
             }
         }
 
-        item(key = "library_specs_header") {
-            SectionHeader(
-                title = "Target Audio Architecture",
-                badgeText = "Phase 2"
-            )
-        }
+        if (library.tracks.isEmpty()) {
+            item(key = "library_empty") {
+                EmptyLibraryCard(
+                    isScanning = library.isScanning,
+                    scanFoundCount = library.scanFoundCount,
+                    scanError = library.scanError,
+                    hasFolder = library.hasFolder,
+                    onPickFolder = onPickFolder
+                )
+            }
+        } else {
+            item(key = "library_search") {
+                OutlinedTextField(
+                    value = uiState.searchQuery,
+                    onValueChange = onSearchQueryChange,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("library_search_input"),
+                    placeholder = { Text("Cari judul, artis, atau album…") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = null
+                        )
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(18.dp)
+                )
+            }
 
-        items(items = uiState.supportedSpecs, key = { it.codec }) { spec ->
-            GlassCard(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                tintColor = FelColors.Mint
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+            item(key = "library_filters") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(
-                            text = spec.codec,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface
+                        FilterChip(
+                            selected = uiState.formatFilter == null,
+                            onClick = { onSelectFormatFilter(null) },
+                            label = { Text("Semua format") }
                         )
-                        Text(
-                            text = spec.detail,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = glass.subtleText
-                        )
+                        uiState.availableFormats.forEach { format ->
+                            FilterChip(
+                                selected = uiState.formatFilter == format,
+                                onClick = { onSelectFormatFilter(format) },
+                                label = { Text(format) }
+                            )
+                        }
                     }
-                    Icon(
-                        imageVector = Icons.Rounded.GraphicEq,
-                        contentDescription = null,
-                        tint = glass.subtleText,
-                        modifier = Modifier.size(20.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        LibrarySort.entries.forEach { sort ->
+                            FilterChip(
+                                selected = uiState.sort == sort,
+                                onClick = { onSelectSort(sort) },
+                                label = { Text(sort.label) }
+                            )
+                        }
+                    }
+                }
+            }
+
+            item(key = "library_play_all") {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    GlassButton(
+                        onClick = { onPlayAll(visible, false) },
+                        accentColor = FelColors.Mint,
+                        modifier = Modifier.weight(1f),
+                        enabled = visible.isNotEmpty()
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.PlayArrow,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text("Putar (${visible.size})")
+                    }
+                    GlassButton(
+                        onClick = { onPlayAll(visible, true) },
+                        accentColor = FelColors.SoftPink,
+                        modifier = Modifier.weight(1f),
+                        enabled = visible.isNotEmpty()
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Shuffle,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text("Acak")
+                    }
+                }
+            }
+
+            if (visible.isEmpty()) {
+                item(key = "library_no_results") {
+                    Text(
+                        text = "Tidak ada lagu yang cocok dengan pencarian/filter ini.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = glass.subtleText,
+                        modifier = Modifier.padding(vertical = 12.dp)
                     )
                 }
+            }
+
+            items(items = visible, key = { it.id }) { track ->
+                TrackRow(
+                    track = track,
+                    isCurrent = uiState.player.currentTrack?.id == track.id,
+                    isPlaying = uiState.player.isPlaying,
+                    isFavorite = track.id in library.favorites,
+                    playlists = library.playlists,
+                    onPlay = { onPlayTrack(track, visible) },
+                    onToggleFavorite = { onToggleFavorite(track.id) },
+                    onAddToPlaylist = { playlistId -> onAddToPlaylist(playlistId, track.id) },
+                    onCreatePlaylistAndAdd = { onCreatePlaylistAndAdd(track.id) }
+                )
             }
         }
     }

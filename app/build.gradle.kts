@@ -1,4 +1,7 @@
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
+import org.gradle.api.tasks.testing.Test
+import java.io.File
+import java.net.URI
 
 plugins {
   alias(libs.plugins.android.application)
@@ -16,8 +19,10 @@ android {
     applicationId = "com.felmusic.player"
     minSdk = 24
     targetSdk = 37
-    versionCode = 1
-    versionName = "1.0.0"
+    // versionCode 3: above the Java/Views FelMusic v1.1 (code 2) that shares
+    // this applicationId. Signing differs, so v1.1 must be uninstalled first.
+    versionCode = 3
+    versionName = "2.0.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -95,6 +100,10 @@ dependencies {
   // implementation(libs.androidx.room.ktx)
   // implementation(libs.androidx.room.runtime)
   implementation(libs.coil.compose)
+  // Phase 2 real playback + SAF folder scanning.
+  implementation(libs.androidx.media3.exoplayer)
+  implementation(libs.androidx.documentfile)
+  implementation(libs.androidx.media)
   // implementation(libs.converter.moshi)
   // implementation(libs.firebase.ai)
   // implementation(libs.firebase.firestore)
@@ -126,4 +135,30 @@ dependencies {
   debugImplementation(libs.androidx.compose.ui.tooling)
   // "ksp"(libs.androidx.room.compiler)
   // "ksp"(libs.moshi.kotlin.codegen)
+}
+
+// Robolectric downloads its android-all runtime at test time. On machines
+// behind an HTTPS proxy, forward the proxy + truststore from the environment
+// so that download works; no-op on a normal developer machine.
+tasks.withType<Test>().configureEach {
+    val proxyUrl = System.getenv("HTTPS_PROXY") ?: System.getenv("https_proxy")
+    if (!proxyUrl.isNullOrBlank()) {
+        runCatching {
+            val uri = URI(proxyUrl)
+            systemProperty("https.proxyHost", uri.host)
+            systemProperty("https.proxyPort", uri.port.toString())
+            systemProperty("http.proxyHost", uri.host)
+            systemProperty("http.proxyPort", uri.port.toString())
+            uri.userInfo?.let { info ->
+                val parts = info.split(":", limit = 2)
+                systemProperty("https.proxyUser", parts[0])
+                if (parts.size > 1) systemProperty("https.proxyPassword", parts[1])
+            }
+        }
+    }
+    val trustStore = System.getenv("FELMUSIC_TRUSTSTORE")
+    if (!trustStore.isNullOrBlank() && File(trustStore).exists()) {
+        systemProperty("javax.net.ssl.trustStore", trustStore)
+        systemProperty("javax.net.ssl.trustStorePassword", "changeit")
+    }
 }

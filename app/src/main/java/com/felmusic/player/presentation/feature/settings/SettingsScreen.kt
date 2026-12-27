@@ -21,10 +21,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BrightnessAuto
 import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.HighQuality
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LightMode
-import androidx.compose.material.icons.rounded.Waves
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,17 +33,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.felmusic.player.R
 import com.felmusic.player.core.model.AppThemeMode
 import com.felmusic.player.core.ui.FelAdaptiveMetrics
+import com.felmusic.player.designsystem.components.GlassButton
 import com.felmusic.player.designsystem.components.GlassCard
 import com.felmusic.player.designsystem.components.SectionHeader
 import com.felmusic.player.designsystem.theme.FelColors
@@ -54,10 +52,11 @@ fun SettingsScreen(
     adaptiveMetrics: FelAdaptiveMetrics,
     bottomContentPadding: Dp,
     onSelectThemeMode: (AppThemeMode) -> Unit,
+    onPickFolder: () -> Unit,
+    onRescan: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val glass = FelMusicThemeTokens.glassColors
-    val horizontalPad = adaptiveMetrics.horizontalPadding
 
     LazyColumn(
         modifier = modifier
@@ -65,8 +64,8 @@ fun SettingsScreen(
             .windowInsetsPadding(WindowInsets.statusBars)
             .testTag("settings_screen"),
         contentPadding = PaddingValues(
-            start = horizontalPad,
-            end = horizontalPad,
+            start = adaptiveMetrics.horizontalPadding,
+            end = adaptiveMetrics.horizontalPadding,
             top = 18.dp,
             bottom = bottomContentPadding
         ),
@@ -75,129 +74,197 @@ fun SettingsScreen(
         item(key = "settings_header") {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    text = stringResource(R.string.settings_title),
+                    text = "Pengaturan",
                     style = MaterialTheme.typography.displaySmall,
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
-                    text = stringResource(R.string.settings_subtitle),
+                    text = "Tampilan Liquid Glass & folder musik",
                     style = MaterialTheme.typography.bodyLarge,
                     color = glass.subtleText
                 )
             }
         }
 
-        item(key = "settings_appearance_header") {
-            SectionHeader(title = stringResource(R.string.settings_theme_section))
+        item(key = "settings_theme_header") {
+            SectionHeader(title = "Tampilan")
         }
-
-        item(key = "settings_theme_selector") {
+        item(key = "settings_theme_card") {
             GlassCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(26.dp),
                 tintColor = FelColors.Lavender
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        text = stringResource(R.string.settings_theme_mode),
+                        text = "Mode Tema",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ThemeModeOptionChip(
-                            label = stringResource(R.string.settings_theme_system),
+                            label = "Sistem",
                             icon = Icons.Rounded.BrightnessAuto,
                             selected = uiState.themeMode == AppThemeMode.SYSTEM,
+                            testTag = "theme_mode_system",
                             onClick = { onSelectThemeMode(AppThemeMode.SYSTEM) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("theme_mode_system")
+                            modifier = Modifier.weight(1f)
                         )
                         ThemeModeOptionChip(
-                            label = stringResource(R.string.settings_theme_light),
+                            label = "Pastel Terang",
                             icon = Icons.Rounded.LightMode,
                             selected = uiState.themeMode == AppThemeMode.LIGHT,
+                            testTag = "theme_mode_light",
                             onClick = { onSelectThemeMode(AppThemeMode.LIGHT) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("theme_mode_light")
+                            modifier = Modifier.weight(1f)
                         )
                         ThemeModeOptionChip(
-                            label = stringResource(R.string.settings_theme_dark),
+                            label = "Liquid Gelap",
                             icon = Icons.Rounded.DarkMode,
                             selected = uiState.themeMode == AppThemeMode.DARK,
+                            testTag = "theme_mode_dark",
                             onClick = { onSelectThemeMode(AppThemeMode.DARK) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("theme_mode_dark")
+                            modifier = Modifier.weight(1f)
                         )
                     }
                 }
             }
         }
 
-        item(key = "settings_audio_header") {
-            SectionHeader(
-                title = stringResource(R.string.settings_audio_section),
-                badgeText = "Phase 2"
-            )
+        item(key = "settings_folder_header") {
+            SectionHeader(title = "Folder Musik")
         }
-
-        item(key = "settings_audio_cards") {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                SettingsInfoRowCard(
-                    icon = Icons.Rounded.HighQuality,
-                    title = stringResource(R.string.settings_flac_decoder),
-                    subtitle = stringResource(R.string.settings_flac_decoder_desc),
-                    tintColor = FelColors.BabyBlue
-                )
-                SettingsInfoRowCard(
-                    icon = Icons.Rounded.Waves,
-                    title = stringResource(R.string.settings_gapless),
-                    subtitle = stringResource(R.string.settings_gapless_desc),
-                    tintColor = FelColors.Mint
-                )
-            }
-        }
-
-        item(key = "settings_about_header") {
-            SectionHeader(title = stringResource(R.string.settings_about_section))
-        }
-
-        item(key = "settings_about_card") {
+        item(key = "settings_folder_card") {
             GlassCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp),
-                tintColor = FelColors.Peach
+                shape = RoundedCornerShape(26.dp),
+                tintColor = FelColors.BabyBlue
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.FolderOpen,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(28.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = uiState.folderName ?: "Belum ada folder dipilih",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = if (uiState.isScanning) {
+                                    "Sedang memindai…"
+                                } else {
+                                    "${uiState.trackCount} lagu terbaca · FLAC, MP3, M4A, OGG, OPUS, WAV"
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = glass.subtleText
+                            )
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        GlassButton(
+                            onClick = onPickFolder,
+                            accentColor = FelColors.BabyBlue,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(if (uiState.folderName == null) "Pilih Folder" else "Ganti Folder")
+                        }
+                        GlassButton(
+                            onClick = onRescan,
+                            accentColor = FelColors.Mint,
+                            modifier = Modifier.weight(1f),
+                            enabled = uiState.folderName != null && !uiState.isScanning
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Refresh,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text("Pindai Ulang")
+                        }
+                    }
+                }
+            }
+        }
+
+        item(key = "settings_audio_header") {
+            SectionHeader(title = "Mesin Audio")
+        }
+        item(key = "settings_audio_card") {
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(26.dp),
+                tintColor = FelColors.Mint
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.GraphicEq,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(28.dp)
+                    )
+                    Column {
+                        Text(
+                            text = "Media3 ExoPlayer",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "FLAC lossless, putar di latar belakang dengan notifikasi, " +
+                                "badge kualitas dibaca dari file asli.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = glass.subtleText
+                        )
+                    }
+                }
+            }
+        }
+
+        item(key = "settings_about_header") {
+            SectionHeader(title = "Tentang FelMusic")
+        }
+        item(key = "settings_about_card") {
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(26.dp),
+                tintColor = FelColors.Cream
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Info,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(22.dp)
+                            tint = MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            text = "${stringResource(R.string.app_name)} — ${stringResource(R.string.app_tagline)}",
-                            style = MaterialTheme.typography.titleSmall,
+                            text = "FelMusic — Feel Every Note.",
+                            style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                     }
-                    AboutMetaRow(
-                        label = stringResource(R.string.settings_version_label),
-                        value = "${uiState.appVersion} (${uiState.applicationId})"
+                    Text(
+                        text = "Versi ${uiState.appVersion} · ${uiState.applicationId}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = glass.subtleText
                     )
-                    AboutMetaRow(
-                        label = stringResource(R.string.settings_architecture_label),
-                        value = stringResource(R.string.settings_architecture_value)
+                    Text(
+                        text = "Pemutar musik lokal offline. Tanpa akun, tanpa iklan, " +
+                            "tanpa internet. Kotlin + Jetpack Compose + Media3.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = glass.subtleText
                     )
                 }
             }
@@ -210,108 +277,44 @@ private fun ThemeModeOptionChip(
     label: String,
     icon: ImageVector,
     selected: Boolean,
+    testTag: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val glass = FelMusicThemeTokens.glassColors
-    val background = if (selected) {
-        FelColors.Lavender.copy(alpha = if (glass.isDark) 0.42f else 0.90f)
-    } else {
-        glass.chipFill
-    }
-
-    Column(
+    Box(
         modifier = modifier
-            .defaultMinSize(minHeight = 56.dp)
+            .defaultMinSize(minHeight = 48.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(background)
+            .background(
+                if (selected) FelColors.Lavender.copy(alpha = if (glass.isDark) 0.45f else 0.85f)
+                else glass.chipFill
+            )
             .border(
                 width = 1.dp,
-                color = if (selected) glass.glassBorderHighlight else glass.glassBorderEdge,
+                color = if (selected) FelColors.LavenderDeep else glass.glassBorderHighlight,
                 shape = RoundedCornerShape(16.dp)
             )
             .clickable(role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+            .padding(horizontal = 8.dp, vertical = 10.dp)
+            .testTag(testTag),
+        contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.size(20.dp)
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
-}
-
-@Composable
-private fun SettingsInfoRowCard(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    tintColor: Color
-) {
-    val glass = FelMusicThemeTokens.glassColors
-    GlassCard(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        tintColor = tintColor
-    ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(20.dp)
             )
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = glass.subtleText
-                )
-            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
         }
-    }
-}
-
-@Composable
-private fun AboutMetaRow(
-    label: String,
-    value: String
-) {
-    val glass = FelMusicThemeTokens.glassColors
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = glass.subtleText
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
     }
 }

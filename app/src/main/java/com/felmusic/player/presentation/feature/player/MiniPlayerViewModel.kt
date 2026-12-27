@@ -1,78 +1,87 @@
 package com.felmusic.player.presentation.feature.player
 
-import androidx.annotation.DrawableRes
-import androidx.compose.runtime.Immutable
-import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
-import com.felmusic.player.domain.model.PrototypeAlbum
-import com.felmusic.player.domain.repository.CatalogRepository
-import kotlinx.coroutines.flow.MutableStateFlow
+import androidx.lifecycle.viewModelScope
+import com.felmusic.player.data.repository.MusicRepository
+import com.felmusic.player.domain.model.Track
+import com.felmusic.player.playback.PlaybackController
+import com.felmusic.player.playback.PlayerUiState
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 
-@Immutable
 data class MiniPlayerUiState(
-    val activeAlbumId: String,
-    val title: String,
-    val artist: String,
-    @DrawableRes val artworkResId: Int,
-    val accentColor: Color,
-    val isPreviewActive: Boolean = false
-)
+    val player: PlayerUiState = PlayerUiState(),
+    val favorites: Set<String> = emptySet(),
+    val playlists: List<com.felmusic.player.domain.model.UserPlaylist> = emptyList()
+) {
+    val currentTrack: Track? get() = player.currentTrack
+    val isCurrentFavorite: Boolean
+        get() = currentTrack?.id in favorites
+}
 
 /**
- * Phase 1 UI-only state holder for the MiniPlayerPlaceholder dock.
- * No audio decoding or playback service is bound in Phase 1.
+ * Mini player + Now Playing state (Phase 2): real ExoPlayer state from
+ * [PlaybackController] plus favorite/playlist actions from the repository.
  */
 class MiniPlayerViewModel(
-    catalogRepository: CatalogRepository
+    private val repository: MusicRepository,
+    private val playback: PlaybackController
 ) : ViewModel() {
 
-    private val prototypeAlbums: List<PrototypeAlbum> = catalogRepository.getAllPrototypeAlbums()
-    private var currentIndex: Int = 0
-
-    private val _uiState = MutableStateFlow(
-        prototypeAlbums.first().toMiniPlayerState(isPreviewActive = false)
+    val uiState: StateFlow<MiniPlayerUiState> = combine(
+        playback.state,
+        repository.state
+    ) { player, library ->
+        MiniPlayerUiState(
+            player = player,
+            favorites = library.favorites,
+            playlists = library.playlists
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000L),
+        initialValue = MiniPlayerUiState(
+            player = playback.state.value,
+            favorites = repository.state.value.favorites,
+            playlists = repository.state.value.playlists
+        )
     )
-    val uiState: StateFlow<MiniPlayerUiState> = _uiState.asStateFlow()
 
-    fun selectAlbumPreview(album: PrototypeAlbum) {
-        val index = prototypeAlbums.indexOfFirst { it.id == album.id }
-        if (index >= 0) {
-            currentIndex = index
-        }
-        _uiState.value = album.toMiniPlayerState(isPreviewActive = true)
+    fun togglePlayPause() = playback.togglePlayPause()
+    fun next() = playback.next()
+    fun previous() = playback.previous()
+    fun seekTo(positionMs: Long) = playback.seekTo(positionMs)
+    fun toggleShuffle() = playback.toggleShuffle()
+    fun cycleRepeat() = playback.cycleRepeat()
+    fun clearError() = playback.clearError()
+
+    fun playQueueItem(index: Int) {
+        val queue = playback.state.value.queue
+        if (index in queue.indices) playback.playQueue(queue, index)
     }
 
-    fun togglePreview() {
-        _uiState.update { it.copy(isPreviewActive = !it.isPreviewActive) }
-    }
+    fun toggleFavorite(trackId: String) = repository.toggleFavorite(trackId)
 
-    fun nextPreview() {
-        if (prototypeAlbums.isEmpty()) return
-        currentIndex = (currentIndex + 1) % prototypeAlbums.size
-        val nextAlbum = prototypeAlbums[currentIndex]
-        _uiState.value = nextAlbum.toMiniPlayerState(isPreviewActive = _uiState.value.isPreviewActive)
-    }
+    fun addToPlaylist(playlistId: String, trackId: String) =
+        repository.addToPlaylist(playlistId, trackId)
 
-    private fun PrototypeAlbum.toMiniPlayerState(isPreviewActive: Boolean) = MiniPlayerUiState(
-        activeAlbumId = id,
-        title = title,
-        artist = artist,
-        artworkResId = artworkResId,
-        accentColor = accentColor,
-        isPreviewActive = isPreviewActive
-    )
+    fun createPlaylistAndAdd(trackId: String) {
+        val playlist = repository.createPlaylist("Playlist ${repository.state.value.playlists.size + 1}")
+        repository.addToPlaylist(playlist.id, trackId)
+    }
 
     companion object {
-        fun factory(catalogRepository: CatalogRepository): ViewModelProvider.Factory =
-            object : ViewModelProvider.Factory {
-                @Suppress("UNCHECKED_CAST")
-                override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                    return MiniPlayerViewModel(catalogRepository) as T
-                }
+        fun factory(
+            repository: MusicRepository,
+            playback: PlaybackController
+        ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                return MiniPlayerViewModel(repository, playback) as T
             }
+        }
     }
 }
