@@ -1,0 +1,6 @@
+{
+  "name": "FelMusic",
+  "description": "Feel Every Note — Local Hi-Fi FLAC music player with a pastel Liquid Glass design.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

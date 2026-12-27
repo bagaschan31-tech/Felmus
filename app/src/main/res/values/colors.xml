@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="fel_lavender">#FFD8CCFF</color>
+    <color name="fel_background">#FFF6F3FA</color>
+    <color name="fel_background_dark">#FF151320</color>
+    <color name="fel_primary_text">#FF343344</color>
+    <color name="fel_icon_bg">#FFCABBFC</color>
+</resources>
